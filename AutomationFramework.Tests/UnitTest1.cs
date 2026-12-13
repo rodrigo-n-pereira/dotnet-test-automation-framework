@@ -1,4 +1,5 @@
 ﻿using Microsoft.Playwright;
+using AutomationFramework.Core.Configuration;
 
 namespace AutomationFramework.Tests
 {
@@ -7,17 +8,23 @@ namespace AutomationFramework.Tests
         [Fact]
         public async Task ValidateBrowserLaunchAsync()
         {
+            var settings = ConfigurationManager.Settings;
+
             using var playwright = await Playwright.CreateAsync();
 
             await using var browser = await playwright.Chromium.LaunchAsync(
                 new BrowserTypeLaunchOptions
                 {
-                    Headless = false
+                    Headless = settings.Headless
                 });
 
             var page = await browser.NewPageAsync();
 
-            await page.GotoAsync("https://playwright.dev/");
+            page.SetDefaultTimeout(settings.DefaultTimeout);
+
+            page.SetDefaultNavigationTimeout(settings.NavigationTimeout);
+
+            await page.GotoAsync(settings.WebBaseUrl);
 
             var title = await page.TitleAsync();
 
