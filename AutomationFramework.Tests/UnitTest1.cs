@@ -1,5 +1,7 @@
-﻿using Microsoft.Playwright;
+﻿
+using Microsoft.Playwright;
 using AutomationFramework.Core.Configuration;
+using AutomationFramework.Web.Browsers;
 
 namespace AutomationFramework.Tests
 {
@@ -12,11 +14,8 @@ namespace AutomationFramework.Tests
 
             using var playwright = await Playwright.CreateAsync();
 
-            await using var browser = await playwright.Chromium.LaunchAsync(
-                new BrowserTypeLaunchOptions
-                {
-                    Headless = settings.Headless
-                });
+            await using var browser =
+                await BrowserFactory.CreateBrowserAsync(playwright);
 
             var page = await browser.NewPageAsync();
 

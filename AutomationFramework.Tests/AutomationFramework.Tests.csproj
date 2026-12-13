@@ -26,7 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\AutomationFramework.Core\AutomationFramework.Core.csproj" />
+    <ProjectReference Include="..\AutomationFramework.Web\AutomationFramework.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

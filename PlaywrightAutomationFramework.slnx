@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="AutomationFramework.Core/AutomationFramework.Core.csproj" Id="84b890b7-a305-4356-b331-0d36740e5771" />
   <Project Path="AutomationFramework.Tests/AutomationFramework.Tests.csproj" />
+  <Project Path="AutomationFramework.Web/AutomationFramework.Web.csproj" Id="0eef980e-b375-4e2b-9e76-26fef27fd7ba" />
 </Solution>
