@@ -1,0 +1,35 @@
+﻿
+using AutomationFramework.Tests.Base;
+using AutomationFramework.Web.Pages;
+
+namespace AutomationFramework.Tests.Web.Home
+{
+    public class HomePageTests : BaseTest
+    {
+        [Fact]
+        [Trait("Category", "Smoke")]
+        public async Task ValidateHomePageTitleAsync()
+        {
+            var homePage = new HomePage(Page);
+
+            await homePage.NavigateAsync(Settings.WebBaseUrl);
+
+            var title = await homePage.GetTitleAsync();
+
+            Assert.Contains("Playwright", title);
+        }
+
+        [Fact]
+        [Trait("Category", "Regression")]
+        public async Task ValidateGetStartedNavigationAsync()
+        {
+            var homePage = new HomePage(Page);
+
+            await homePage.NavigateAsync(Settings.WebBaseUrl);
+
+            await homePage.ClickGetStartedAsync();
+
+            Assert.Contains("/docs/intro", homePage.GetCurrentUrl());
+        }
+    }
+}
