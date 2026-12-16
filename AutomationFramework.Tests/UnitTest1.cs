@@ -1,31 +1,16 @@
 ﻿
-using Microsoft.Playwright;
-using AutomationFramework.Core.Configuration;
-using AutomationFramework.Web.Browsers;
+using AutomationFramework.Tests.Base;
 
 namespace AutomationFramework.Tests
 {
-    public class UnitTest1
+    public class UnitTest1 : BaseTest
     {
         [Fact]
         public async Task ValidateBrowserLaunchAsync()
         {
-            var settings = ConfigurationManager.Settings;
+            await Page.GotoAsync(Settings.WebBaseUrl);
 
-            using var playwright = await Playwright.CreateAsync();
-
-            await using var browser =
-                await BrowserFactory.CreateBrowserAsync(playwright);
-
-            var page = await browser.NewPageAsync();
-
-            page.SetDefaultTimeout(settings.DefaultTimeout);
-
-            page.SetDefaultNavigationTimeout(settings.NavigationTimeout);
-
-            await page.GotoAsync(settings.WebBaseUrl);
-
-            var title = await page.TitleAsync();
+            var title = await Page.TitleAsync();
 
             Assert.Contains("Playwright", title);
         }
