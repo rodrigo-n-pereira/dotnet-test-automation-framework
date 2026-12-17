@@ -1,4 +1,6 @@
-﻿using Microsoft.Playwright;
+﻿
+using Microsoft.Playwright;
+using AutomationFramework.Web.Helpers;
 
 namespace AutomationFramework.Web.Pages
 {
@@ -6,9 +8,12 @@ namespace AutomationFramework.Web.Pages
     {
         protected IPage Page { get; }
 
+        protected InteractionHelper Interaction { get; }
+
         protected BasePage(IPage page)
         {
             Page = page;
+            Interaction = new InteractionHelper();
         }
 
         public async Task NavigateAsync(string url)

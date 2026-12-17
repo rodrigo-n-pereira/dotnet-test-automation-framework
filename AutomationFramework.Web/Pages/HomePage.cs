@@ -22,7 +22,7 @@ namespace AutomationFramework.Web.Pages
 
         public async Task ClickGetStartedAsync()
         {
-            await GetStartedButton.ClickAsync();
+            await Interaction.ClickAsync(GetStartedButton);
         }
     }
 }

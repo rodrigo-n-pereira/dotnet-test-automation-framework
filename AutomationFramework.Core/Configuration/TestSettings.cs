@@ -21,5 +21,9 @@
         public bool RecordVideo { get; set; } = false;
 
         public bool EnableTracing { get; set; } = false;
+
+        public bool HighlightElements { get; set; } = true;
+
+        public int InteractionDelay { get; set; } = 0;
     }
 }
