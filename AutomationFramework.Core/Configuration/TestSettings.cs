@@ -25,5 +25,6 @@
         public bool HighlightElements { get; set; } = true;
 
         public int InteractionDelay { get; set; } = 0;
+        public string ArtifactsPath { get; set; } = "Artifacts";
     }
 }

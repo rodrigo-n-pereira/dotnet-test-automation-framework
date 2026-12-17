@@ -14,6 +14,8 @@ namespace AutomationFramework.Tests.Web.Home
 
             await homePage.NavigateAsync(Settings.WebBaseUrl);
 
+            await CaptureScreenshotAsync("HomePage");
+
             var title = await homePage.GetTitleAsync();
 
             Assert.Contains("Playwright", title);
@@ -27,9 +29,13 @@ namespace AutomationFramework.Tests.Web.Home
 
             await homePage.NavigateAsync(Settings.WebBaseUrl);
 
+            await CaptureScreenshotAsync("HomePage");
+
             await homePage.ClickGetStartedAsync();
 
             Assert.Contains("/docs/intro", homePage.GetCurrentUrl());
+
+            await CaptureScreenshotAsync("GetStarted");
         }
     }
 }

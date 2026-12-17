@@ -1,7 +1,10 @@
 ﻿
 using Microsoft.Playwright;
 using AutomationFramework.Core.Configuration;
+using AutomationFramework.Core.Evidence;
 using AutomationFramework.Web.Browsers;
+using AutomationFramework.Web.Helpers;
+using System.Runtime.CompilerServices;
 
 namespace AutomationFramework.Tests.Base
 {
@@ -10,6 +13,9 @@ namespace AutomationFramework.Tests.Base
         private IPlaywright? _playwright;
         private IBrowser? _browser;
         private IBrowserContext? _context;
+
+        private EvidenceManager? _evidenceManager;
+        private ScreenshotHelper? _screenshotHelper;
 
         protected IPage Page { get; private set; } = null!;
 
@@ -32,6 +38,23 @@ namespace AutomationFramework.Tests.Base
 
             Page.SetDefaultNavigationTimeout(
                 Settings.NavigationTimeout);
+        }
+
+        protected async Task<string?> CaptureScreenshotAsync(
+            string evidenceName,
+            [CallerMemberName] string testName = "")
+        {
+            if (!Settings.CaptureScreenshot)
+                return null;
+
+            _evidenceManager ??=
+                new EvidenceManager(testName);
+
+            _screenshotHelper ??=
+                new ScreenshotHelper(Page, _evidenceManager);
+
+            return await _screenshotHelper
+                .CaptureAsync(evidenceName);
         }
 
         public async Task DisposeAsync()
