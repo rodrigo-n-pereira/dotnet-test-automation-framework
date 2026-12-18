@@ -57,6 +57,35 @@ namespace AutomationFramework.Tests.Base
                 .CaptureAsync(evidenceName);
         }
 
+        protected async Task ExecuteWithEvidenceAsync(
+            Func<Task> testAction,
+            [CallerMemberName] string testName = "")
+        {
+            try
+            {
+                await testAction();
+            }
+            catch
+            {
+                try
+                {
+                    if (Page is not null && !Page.IsClosed)
+                    {
+                        await CaptureScreenshotAsync(
+                            "Failure", testName);
+                    }
+                }
+                catch (Exception evidenceException)
+                {
+                    Console.Error.WriteLine(
+                        $"Failed to capture screenshot: " +
+                        $"{evidenceException.Message}");
+                }
+
+                throw;
+            }
+        }
+
         public async Task DisposeAsync()
         {
             try
