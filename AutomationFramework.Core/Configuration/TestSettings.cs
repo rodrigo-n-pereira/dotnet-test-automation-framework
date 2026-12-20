@@ -18,7 +18,7 @@
 
         public bool CaptureScreenshot { get; set; } = true;
 
-        public bool RecordVideo { get; set; } = false;
+        public bool RecordVideoOnFailure { get; set; } = true;
 
         public bool EnableTracing { get; set; } = false;
 

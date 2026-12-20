@@ -16,6 +16,12 @@ namespace AutomationFramework.Tests.Base
 
         private EvidenceManager? _evidenceManager;
         private ScreenshotHelper? _screenshotHelper;
+        private VideoHelper? _videoHelper;
+
+        private IVideo? _video;
+        private string? _temporaryVideoDirectory;
+
+        private bool _testFailed;
 
         protected IPage Page { get; private set; } = null!;
 
@@ -28,30 +34,59 @@ namespace AutomationFramework.Tests.Base
 
             _browser = await BrowserFactory
                 .CreateBrowserAsync(_playwright);
+        }
 
-            _context = await _browser.NewContextAsync();
+        private async Task InitializeContextAsync(
+            string testName)
+        {
+            _evidenceManager = new EvidenceManager(testName);
+
+            _videoHelper = new VideoHelper(_evidenceManager);
+
+            var options = new BrowserNewContextOptions();
+
+            if (Settings.RecordVideoOnFailure)
+            {
+                _temporaryVideoDirectory =
+                    _videoHelper.CreateTemporaryDirectory();
+
+                options.RecordVideoDir =
+                    _temporaryVideoDirectory;
+
+                options.RecordVideoSize = new()
+                {
+                    Width = 1280,
+                    Height = 720
+                };
+            }
+
+            _context = await _browser!.NewContextAsync(options);
 
             Page = await _context.NewPageAsync();
+
+            _video = Page.Video;
 
             Page.SetDefaultTimeout(
                 Settings.DefaultTimeout);
 
             Page.SetDefaultNavigationTimeout(
                 Settings.NavigationTimeout);
+
+            _screenshotHelper = new ScreenshotHelper(
+                Page, _evidenceManager);
         }
 
         protected async Task<string?> CaptureScreenshotAsync(
-            string evidenceName,
-            [CallerMemberName] string testName = "")
+            string evidenceName)
         {
             if (!Settings.CaptureScreenshot)
                 return null;
 
-            _evidenceManager ??=
-                new EvidenceManager(testName);
-
-            _screenshotHelper ??=
-                new ScreenshotHelper(Page, _evidenceManager);
+            if (_screenshotHelper is null)
+            {
+                throw new InvalidOperationException(
+                    "Screenshot helper has not been initialized.");
+            }
 
             return await _screenshotHelper
                 .CaptureAsync(evidenceName);
@@ -63,16 +98,19 @@ namespace AutomationFramework.Tests.Base
         {
             try
             {
+                await InitializeContextAsync(testName);
+
                 await testAction();
             }
             catch
             {
+                _testFailed = true;
+
                 try
                 {
                     if (Page is not null && !Page.IsClosed)
                     {
-                        await CaptureScreenshotAsync(
-                            "Failure", testName);
+                        await CaptureScreenshotAsync("Failure");
                     }
                 }
                 catch (Exception evidenceException)
@@ -92,6 +130,21 @@ namespace AutomationFramework.Tests.Base
             {
                 if (_context is not null)
                     await _context.CloseAsync();
+
+                if (_videoHelper is not null)
+                {
+                    try
+                    {
+                        await _videoHelper.ProcessVideoAsync(
+                            _video, _testFailed);
+                    }
+                    catch (Exception videoException)
+                    {
+                        Console.Error.WriteLine(
+                            $"Failed to process video: " +
+                            $"{videoException.Message}");
+                    }
+                }
             }
             finally
             {
@@ -103,6 +156,18 @@ namespace AutomationFramework.Tests.Base
                 finally
                 {
                     _playwright?.Dispose();
+
+                    try
+                    {
+                        _videoHelper?.DeleteTemporaryDirectory(
+                            _temporaryVideoDirectory);
+                    }
+                    catch (Exception cleanupException)
+                    {
+                        Console.Error.WriteLine(
+                            $"Failed to delete temporary directory: " +
+                            $"{cleanupException.Message}");
+                    }
                 }
             }
         }
