@@ -4,7 +4,6 @@ using AutomationFramework.Core.Configuration;
 using AutomationFramework.Core.Evidence;
 using AutomationFramework.Web.Browsers;
 using AutomationFramework.Web.Helpers;
-using System.Runtime.CompilerServices;
 
 namespace AutomationFramework.Tests.Base
 {
@@ -21,19 +20,26 @@ namespace AutomationFramework.Tests.Base
         private IVideo? _video;
         private string? _temporaryVideoDirectory;
 
-        private bool _testFailed;
-
         protected IPage Page { get; private set; } = null!;
 
         protected TestSettings Settings =>
             ConfigurationManager.Settings;
 
-        public async Task InitializeAsync()
+        public async ValueTask InitializeAsync()
         {
+            var testName =
+                TestContext.Current.Test?.TestDisplayName
+                ?? "UnknownTest";
+
+            TestContext.Current.TestOutputHelper?.WriteLine(
+                $"Test name: {testName}");
+
             _playwright = await Playwright.CreateAsync();
 
             _browser = await BrowserFactory
                 .CreateBrowserAsync(_playwright);
+
+            await InitializeContextAsync(testName);
         }
 
         private async Task InitializeContextAsync(
@@ -92,42 +98,35 @@ namespace AutomationFramework.Tests.Base
                 .CaptureAsync(evidenceName);
         }
 
-        protected async Task ExecuteWithEvidenceAsync(
-            Func<Task> testAction,
-            [CallerMemberName] string testName = "")
+        public async ValueTask DisposeAsync()
         {
+            var testResult =
+                TestContext.Current.TestState?.Result;
+
+            bool testFailed =
+                testResult == TestResult.Failed;
+
+            TestContext.Current.TestOutputHelper?.WriteLine(
+                $"Test result: {testResult?.ToString() ?? "Unavailable"}");
+
             try
             {
-                await InitializeContextAsync(testName);
-
-                await testAction();
-            }
-            catch
-            {
-                _testFailed = true;
-
-                try
+                if (testFailed &&
+                    Page is not null &&
+                    !Page.IsClosed)
                 {
-                    if (Page is not null && !Page.IsClosed)
+                    try
                     {
                         await CaptureScreenshotAsync("Failure");
                     }
-                }
-                catch (Exception evidenceException)
-                {
-                    Console.Error.WriteLine(
-                        $"Failed to capture screenshot: " +
-                        $"{evidenceException.Message}");
+                    catch (Exception evidenceException)
+                    {
+                        Console.Error.WriteLine(
+                            $"Failed to capture screenshot: " +
+                            $"{evidenceException.Message}");
+                    }
                 }
 
-                throw;
-            }
-        }
-
-        public async Task DisposeAsync()
-        {
-            try
-            {
                 if (_context is not null)
                     await _context.CloseAsync();
 
@@ -136,7 +135,7 @@ namespace AutomationFramework.Tests.Base
                     try
                     {
                         await _videoHelper.ProcessVideoAsync(
-                            _video, _testFailed);
+                            _video, testFailed);
                     }
                     catch (Exception videoException)
                     {

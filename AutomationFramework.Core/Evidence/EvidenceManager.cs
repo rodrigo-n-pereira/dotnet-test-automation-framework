@@ -8,6 +8,8 @@ namespace AutomationFramework.Core.Evidence
         private static readonly string ExecutionId =
             $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{Guid.NewGuid():N}";
 
+        private static readonly object DirectoryLock = new();
+
         private int _screenshotCounter;
 
         public string TestDirectory { get; }
@@ -28,10 +30,15 @@ namespace AutomationFramework.Core.Evidence
                 rootDirectory,
                 settings.ArtifactsPath);
 
-            TestDirectory = Path.Combine(
+            var executionDirectory = Path.Combine(
                 artifactsDirectory,
-                ExecutionId,
-                $"{SanitizeFileName(testName)}_{Guid.NewGuid():N}");
+                ExecutionId);
+
+            var shortTestName = GetShortTestName(testName);
+
+            TestDirectory = CreateUniqueTestDirectory(
+                executionDirectory,
+                shortTestName);
 
             ScreenshotsDirectory = Path.Combine(
                 TestDirectory, "Screenshots");
@@ -41,8 +48,6 @@ namespace AutomationFramework.Core.Evidence
 
             TracesDirectory = Path.Combine(
                 TestDirectory, "Traces");
-
-            Directory.CreateDirectory(TestDirectory);
         }
 
         public string GetScreenshotPath(string evidenceName)
@@ -72,6 +77,57 @@ namespace AutomationFramework.Core.Evidence
 
             return Path.Combine(
                 TracesDirectory, "trace.zip");
+        }
+
+        private static string CreateUniqueTestDirectory(
+            string executionDirectory,
+            string testName)
+        {
+            lock (DirectoryLock)
+            {
+                Directory.CreateDirectory(executionDirectory);
+
+                var directory = Path.Combine(
+                    executionDirectory, testName);
+
+                var counter = 2;
+
+                while (Directory.Exists(directory))
+                {
+                    directory = Path.Combine(
+                        executionDirectory,
+                        $"{testName}_{counter:D2}");
+
+                    counter++;
+                }
+
+                Directory.CreateDirectory(directory);
+
+                return directory;
+            }
+        }
+
+        private static string GetShortTestName(string testName)
+        {
+            var parametersIndex = testName.IndexOf('(');
+
+            if (parametersIndex >= 0)
+            {
+                testName = testName[..parametersIndex];
+            }
+
+            var lastDotIndex = testName.LastIndexOf('.');
+
+            if (lastDotIndex >= 0)
+            {
+                testName = testName[(lastDotIndex + 1)..];
+            }
+
+            var sanitizedName = SanitizeFileName(testName);
+
+            return string.IsNullOrWhiteSpace(sanitizedName)
+                ? "UnknownTest"
+                : sanitizedName;
         }
 
         private static string GetSolutionDirectory()

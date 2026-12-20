@@ -10,39 +10,33 @@ namespace AutomationFramework.Tests.Web.Home
         [Trait("Category", "Smoke")]
         public async Task ValidateHomePageTitleAsync()
         {
-            await ExecuteWithEvidenceAsync(async () =>
-            {
-                var homePage = new HomePage(Page);
+            var homePage = new HomePage(Page);
 
-                await homePage.NavigateAsync(Settings.WebBaseUrl);
+            await homePage.NavigateAsync(Settings.WebBaseUrl);
 
-                await CaptureScreenshotAsync("HomePage");
+            await CaptureScreenshotAsync("HomePage");
 
-                var title = await homePage.GetTitleAsync();
+            var title = await homePage.GetTitleAsync();
 
-                Assert.Contains("Playwright", title);
-            });
+            Assert.Contains("Playwright", title);
         }
 
         [Fact]
         [Trait("Category", "Regression")]
         public async Task ValidateGetStartedNavigationAsync()
         {
-            await ExecuteWithEvidenceAsync(async () =>
-            {
-                var homePage = new HomePage(Page);
+            var homePage = new HomePage(Page);
 
-                await homePage.NavigateAsync(Settings.WebBaseUrl);
+            await homePage.NavigateAsync(Settings.WebBaseUrl);
 
-                await CaptureScreenshotAsync("HomePage");
+            await CaptureScreenshotAsync("HomePage");
 
-                await homePage.ClickGetStartedAsync();
+            await homePage.ClickGetStartedAsync();
 
-                Assert.Contains(
-                    "/docs/intro", homePage.GetCurrentUrl());
+            Assert.Contains(
+                "/docs/intro", homePage.GetCurrentUrl());
 
-                await CaptureScreenshotAsync("GetStarted");
-            });
+            await CaptureScreenshotAsync("GetStarted");
         }
     }
 }
