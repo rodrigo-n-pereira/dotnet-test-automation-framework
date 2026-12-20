@@ -1,5 +1,4 @@
-﻿
-using AutomationFramework.Core.Configuration;
+﻿using AutomationFramework.Core.Configuration;
 
 namespace AutomationFramework.Core.Evidence
 {
@@ -77,6 +76,13 @@ namespace AutomationFramework.Core.Evidence
 
             return Path.Combine(
                 TracesDirectory, "trace.zip");
+        }
+
+        public string GetLogPath()
+        {
+            return Path.Combine(
+                TestDirectory,
+                "execution.log");
         }
 
         private static string CreateUniqueTestDirectory(

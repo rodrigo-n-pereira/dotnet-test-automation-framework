@@ -1,11 +1,13 @@
-﻿
-using Microsoft.Playwright;
+﻿using Microsoft.Playwright;
+using AutomationFramework.Core.Logging;
 
 namespace AutomationFramework.Web.Pages
 {
     public class HomePage : BasePage
     {
-        public HomePage(IPage page) : base(page)
+        public HomePage(
+            IPage page,
+            ITestLogger? logger = null) : base(page, logger)
         {
         }
 

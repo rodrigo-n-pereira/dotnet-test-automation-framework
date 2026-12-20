@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AutomationFramework.Core.Configuration
 {
@@ -22,9 +23,17 @@ namespace AutomationFramework.Core.Configuration
 
             using var document = JsonDocument.Parse(json);
 
+            var options = new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            };
+
+            options.Converters.Add(
+                new JsonStringEnumConverter());
+
             var settings = document.RootElement
                 .GetProperty("TestSettings")
-                .Deserialize<TestSettings>();
+                .Deserialize<TestSettings>(options);
 
             return settings ?? throw new InvalidOperationException(
                 "Unable to load test settings.");

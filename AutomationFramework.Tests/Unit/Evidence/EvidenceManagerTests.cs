@@ -95,7 +95,42 @@ namespace AutomationFramework.Tests.Unit.Evidence
             }
         }
 
+        [Fact]
+        [Trait("Category", "Unit")]
+        public void ValidateLogPath()
+        {
+            var testName = $"LogPathTest_{Guid.NewGuid():N}";
 
+            var evidenceManager = new EvidenceManager(testName);
+
+            try
+            {
+                var logPath = evidenceManager.GetLogPath();
+
+                var expectedPath = Path.Combine(
+                    evidenceManager.TestDirectory,
+                    "execution.log");
+
+                Assert.Equal(expectedPath, logPath);
+
+                Assert.Equal(
+                    "execution.log",
+                    Path.GetFileName(logPath));
+
+                Assert.True(
+                    Directory.Exists(evidenceManager.TestDirectory));
+
+                Assert.False(File.Exists(logPath));
+            }
+            finally
+            {
+                if (Directory.Exists(evidenceManager.TestDirectory))
+                {
+                    Directory.Delete(
+                        evidenceManager.TestDirectory, true);
+                }
+            }
+        }
 
     }
 

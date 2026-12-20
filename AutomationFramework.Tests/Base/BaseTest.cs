@@ -1,9 +1,10 @@
-﻿
-using Microsoft.Playwright;
+﻿using Microsoft.Playwright;
 using AutomationFramework.Core.Configuration;
 using AutomationFramework.Core.Evidence;
+using AutomationFramework.Core.Logging;
 using AutomationFramework.Web.Browsers;
 using AutomationFramework.Web.Helpers;
+using System.Diagnostics;
 
 namespace AutomationFramework.Tests.Base
 {
@@ -17,16 +18,23 @@ namespace AutomationFramework.Tests.Base
         private ScreenshotHelper? _screenshotHelper;
         private VideoHelper? _videoHelper;
 
+        private ITestLogger? _logger;
+
+        private readonly Stopwatch _stopwatch = new();
+
         private IVideo? _video;
         private string? _temporaryVideoDirectory;
 
         protected IPage Page { get; private set; } = null!;
+        protected ITestLogger? Logger => _logger;
 
         protected TestSettings Settings =>
             ConfigurationManager.Settings;
 
         public async ValueTask InitializeAsync()
         {
+            _stopwatch.Start();
+
             var testName =
                 TestContext.Current.Test?.TestDisplayName
                 ?? "UnknownTest";
@@ -34,20 +42,67 @@ namespace AutomationFramework.Tests.Base
             TestContext.Current.TestOutputHelper?.WriteLine(
                 $"Test name: {testName}");
 
-            _playwright = await Playwright.CreateAsync();
-
-            _browser = await BrowserFactory
-                .CreateBrowserAsync(_playwright);
-
-            await InitializeContextAsync(testName);
-        }
-
-        private async Task InitializeContextAsync(
-            string testName)
-        {
             _evidenceManager = new EvidenceManager(testName);
 
-            _videoHelper = new VideoHelper(_evidenceManager);
+            if (Settings.EnableLogging)
+            {
+                try
+                {
+                    _logger = new TestLogger(
+                        _evidenceManager.GetLogPath(),
+                        Settings.MinimumLogLevel);
+                }
+                catch (Exception exception)
+                {
+                    Console.Error.WriteLine(
+                        $"Failed to initialize logger: {exception.Message}");
+                }
+            }
+
+            WriteLog(logger =>
+                logger.Info("Test execution started."));
+
+            WriteLog(logger =>
+                logger.Info($"Test: {testName}"));
+
+            WriteLog(logger =>
+                logger.Info($"Environment: {Settings.Environment}"));
+
+            WriteLog(logger =>
+                logger.Info($"Browser: {Settings.Browser}"));
+
+            WriteLog(logger =>
+                logger.Debug($"Headless: {Settings.Headless}"));
+
+            try
+            {
+                _playwright = await Playwright.CreateAsync();
+
+                WriteLog(logger =>
+                    logger.Debug("Playwright initialized."));
+
+                _browser = await BrowserFactory
+                    .CreateBrowserAsync(_playwright);
+
+                WriteLog(logger =>
+                    logger.Info("Browser initialized."));
+
+                await InitializeContextAsync();
+            }
+            catch (Exception exception)
+            {
+                WriteLog(logger =>
+                    logger.Error(
+                        "Failed to initialize test execution.",
+                        exception));
+
+                throw;
+            }
+        }
+
+        private async Task InitializeContextAsync()
+        {
+            _videoHelper = new VideoHelper(_evidenceManager!);
 
             var options = new BrowserNewContextOptions();
 
@@ -64,9 +119,16 @@ namespace AutomationFramework.Tests.Base
                     Width = 1280,
                     Height = 720
                 };
+
+                WriteLog(logger =>
+                    logger.Debug(
+                        "Temporary video recording enabled."));
             }
 
             _context = await _browser!.NewContextAsync(options);
+
+            WriteLog(logger =>
+                logger.Debug("Browser context initialized."));
 
             Page = await _context.NewPageAsync();
 
@@ -79,7 +141,10 @@ namespace AutomationFramework.Tests.Base
                 Settings.NavigationTimeout);
 
             _screenshotHelper = new ScreenshotHelper(
-                Page, _evidenceManager);
+                Page, _evidenceManager!);
+
+            WriteLog(logger =>
+                logger.Info("Page initialized successfully."));
         }
 
         protected async Task<string?> CaptureScreenshotAsync(
@@ -94,14 +159,40 @@ namespace AutomationFramework.Tests.Base
                     "Screenshot helper has not been initialized.");
             }
 
-            return await _screenshotHelper
+            var screenshotPath = await _screenshotHelper
                 .CaptureAsync(evidenceName);
+
+            if (screenshotPath is not null)
+            {
+                WriteLog(logger =>
+                    logger.Info(
+                        $"Screenshot captured: {evidenceName}"));
+            }
+
+            return screenshotPath;
+        }
+
+        private void WriteLog(Action<ITestLogger> logAction)
+        {
+            if (_logger is null)
+                return;
+
+            try
+            {
+                logAction(_logger);
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine(
+                    $"Failed to write log: {exception.Message}");
+            }
         }
 
         public async ValueTask DisposeAsync()
         {
-            var testResult =
-                TestContext.Current.TestState?.Result;
+            var testState = TestContext.Current.TestState;
+
+            var testResult = testState?.Result;
 
             bool testFailed =
                 testResult == TestResult.Failed;
@@ -111,6 +202,42 @@ namespace AutomationFramework.Tests.Base
 
             try
             {
+                if (testFailed)
+                {
+                    WriteLog(logger =>
+                        logger.Error("Test execution failed."));
+
+                    if (testState?.ExceptionTypes is not null)
+                    {
+                        foreach (var exceptionType in testState.ExceptionTypes)
+                        {
+                            WriteLog(logger =>
+                                logger.Error(
+                                    $"Exception type: {exceptionType}"));
+                        }
+                    }
+
+                    if (testState?.ExceptionMessages is not null)
+                    {
+                        foreach (var message in testState.ExceptionMessages)
+                        {
+                            WriteLog(logger =>
+                                logger.Error(
+                                    $"Exception message: {message}"));
+                        }
+                    }
+
+                    if (testState?.ExceptionStackTraces is not null)
+                    {
+                        foreach (var stackTrace in testState.ExceptionStackTraces)
+                        {
+                            WriteLog(logger =>
+                                logger.Error(
+                                    $"Stack trace: {stackTrace}"));
+                        }
+                    }
+                }
+
                 if (testFailed &&
                     Page is not null &&
                     !Page.IsClosed)
@@ -121,6 +248,11 @@ namespace AutomationFramework.Tests.Base
                     }
                     catch (Exception evidenceException)
                     {
+                        WriteLog(logger =>
+                            logger.Error(
+                                "Failed to capture screenshot.",
+                                evidenceException));
+
                         Console.Error.WriteLine(
                             $"Failed to capture screenshot: " +
                             $"{evidenceException.Message}");
@@ -128,7 +260,12 @@ namespace AutomationFramework.Tests.Base
                 }
 
                 if (_context is not null)
+                {
                     await _context.CloseAsync();
+
+                    WriteLog(logger =>
+                        logger.Debug("Browser context closed."));
+                }
 
                 if (_videoHelper is not null)
                 {
@@ -136,36 +273,88 @@ namespace AutomationFramework.Tests.Base
                     {
                         await _videoHelper.ProcessVideoAsync(
                             _video, testFailed);
+
+                        if (Settings.RecordVideoOnFailure &&
+                            _video is not null)
+                        {
+                            WriteLog(logger =>
+                                logger.Debug(
+                                    "Video processing completed."));
+                        }
                     }
                     catch (Exception videoException)
                     {
+                        WriteLog(logger =>
+                            logger.Error(
+                                "Failed to process video.",
+                                videoException));
+
                         Console.Error.WriteLine(
                             $"Failed to process video: " +
                             $"{videoException.Message}");
                     }
                 }
             }
+            catch (Exception exception)
+            {
+                WriteLog(logger =>
+                    logger.Error(
+                        "Failed during test cleanup.",
+                        exception));
+
+                throw;
+            }
             finally
             {
                 try
                 {
                     if (_browser is not null)
+                    {
                         await _browser.CloseAsync();
+
+                        WriteLog(logger =>
+                            logger.Info("Browser closed."));
+                    }
                 }
                 finally
                 {
-                    _playwright?.Dispose();
-
                     try
                     {
-                        _videoHelper?.DeleteTemporaryDirectory(
-                            _temporaryVideoDirectory);
+                        _playwright?.Dispose();
+
+                        try
+                        {
+                            _videoHelper?.DeleteTemporaryDirectory(
+                                _temporaryVideoDirectory);
+                        }
+                        catch (Exception cleanupException)
+                        {
+                            WriteLog(logger =>
+                                logger.Error(
+                                    "Failed to delete temporary directory.",
+                                    cleanupException));
+
+                            Console.Error.WriteLine(
+                                $"Failed to delete temporary directory: " +
+                                $"{cleanupException.Message}");
+                        }
                     }
-                    catch (Exception cleanupException)
+                    finally
                     {
-                        Console.Error.WriteLine(
-                            $"Failed to delete temporary directory: " +
-                            $"{cleanupException.Message}");
+                        _stopwatch.Stop();
+
+                        WriteLog(logger =>
+                            logger.Info(
+                                $"Test result before cleanup: " +
+                                $"{testResult?.ToString() ?? "Unavailable"}"));
+
+                        WriteLog(logger =>
+                            logger.Info(
+                                $"Duration: " +
+                                $"{_stopwatch.Elapsed.TotalSeconds:F2} seconds"));
+
+                        WriteLog(logger =>
+                            logger.Info("Test cleanup finished."));
                     }
                 }
             }

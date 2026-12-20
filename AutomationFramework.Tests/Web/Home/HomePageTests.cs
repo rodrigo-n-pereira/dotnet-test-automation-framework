@@ -1,5 +1,4 @@
-﻿
-using AutomationFramework.Tests.Base;
+﻿using AutomationFramework.Tests.Base;
 using AutomationFramework.Web.Pages;
 
 namespace AutomationFramework.Tests.Web.Home
@@ -10,7 +9,7 @@ namespace AutomationFramework.Tests.Web.Home
         [Trait("Category", "Smoke")]
         public async Task ValidateHomePageTitleAsync()
         {
-            var homePage = new HomePage(Page);
+            var homePage = new HomePage(Page, Logger);
 
             await homePage.NavigateAsync(Settings.WebBaseUrl);
 
@@ -25,7 +24,7 @@ namespace AutomationFramework.Tests.Web.Home
         [Trait("Category", "Regression")]
         public async Task ValidateGetStartedNavigationAsync()
         {
-            var homePage = new HomePage(Page);
+            var homePage = new HomePage(Page, Logger);
 
             await homePage.NavigateAsync(Settings.WebBaseUrl);
 

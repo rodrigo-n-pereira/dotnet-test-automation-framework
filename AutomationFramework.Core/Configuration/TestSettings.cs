@@ -1,4 +1,6 @@
-﻿namespace AutomationFramework.Core.Configuration
+﻿using AutomationFramework.Core.Logging;
+
+namespace AutomationFramework.Core.Configuration
 {
     public class TestSettings
     {
@@ -25,6 +27,11 @@
         public bool HighlightElements { get; set; } = true;
 
         public int InteractionDelay { get; set; } = 0;
+
+        public bool EnableLogging { get; set; } = true;
+
+        public LogLevel MinimumLogLevel { get; set; } = LogLevel.Info;
+
         public string ArtifactsPath { get; set; } = "Artifacts";
     }
 }
