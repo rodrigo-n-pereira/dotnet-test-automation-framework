@@ -4,6 +4,8 @@ using AutomationFramework.Core.Evidence;
 using AutomationFramework.Core.Logging;
 using AutomationFramework.Web.Browsers;
 using AutomationFramework.Web.Helpers;
+using AutomationFramework.Web.Factories;
+using AutomationFramework.Web.Pages;
 using System.Diagnostics;
 
 namespace AutomationFramework.Tests.Base
@@ -17,6 +19,7 @@ namespace AutomationFramework.Tests.Base
         private EvidenceManager? _evidenceManager;
         private ScreenshotHelper? _screenshotHelper;
         private VideoHelper? _videoHelper;
+        private PageFactory? _pageFactory;
 
         private ITestLogger? _logger;
 
@@ -143,8 +146,27 @@ namespace AutomationFramework.Tests.Base
             _screenshotHelper = new ScreenshotHelper(
                 Page, _evidenceManager!);
 
+            _pageFactory = new PageFactory(Page, Logger);
+
+            WriteLog(logger =>
+                logger.Debug("Page Factory initialized."));
+
             WriteLog(logger =>
                 logger.Info("Page initialized successfully."));
+        }
+
+        protected T CreatePage<T>() where T : BasePage
+        {
+            if (_pageFactory is null)
+            {
+                throw new InvalidOperationException(
+                    "Page Factory has not been initialized.");
+            }
+
+            WriteLog(logger => logger.Debug(
+                $"Creating Page Object: {typeof(T).Name}"));
+
+            return _pageFactory.CreatePage<T>();
         }
 
         protected async Task<string?> CaptureScreenshotAsync(

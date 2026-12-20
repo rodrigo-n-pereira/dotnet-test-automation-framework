@@ -9,7 +9,7 @@ namespace AutomationFramework.Tests.Web.Home
         [Trait("Category", "Smoke")]
         public async Task ValidateHomePageTitleAsync()
         {
-            var homePage = new HomePage(Page, Logger);
+            var homePage = CreatePage<HomePage>();
 
             await homePage.NavigateAsync(Settings.WebBaseUrl);
 
@@ -24,7 +24,7 @@ namespace AutomationFramework.Tests.Web.Home
         [Trait("Category", "Regression")]
         public async Task ValidateGetStartedNavigationAsync()
         {
-            var homePage = new HomePage(Page, Logger);
+            var homePage = CreatePage<HomePage>();
 
             await homePage.NavigateAsync(Settings.WebBaseUrl);
 
