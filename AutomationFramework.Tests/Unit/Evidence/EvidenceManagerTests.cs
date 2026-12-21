@@ -132,6 +132,45 @@ namespace AutomationFramework.Tests.Unit.Evidence
             }
         }
 
+        [Fact]
+        [Trait("Category", "Unit")]
+        public void ValidateTracePath()
+        {
+            var evidenceManager =
+                new EvidenceManager(nameof(ValidateTracePath));
+
+            try
+            {
+                Assert.False(
+                    Directory.Exists(evidenceManager.TracesDirectory));
+
+                var tracePath = evidenceManager.GetTracePath();
+
+                Assert.Equal(
+                    "trace.zip",
+                    Path.GetFileName(tracePath));
+
+                Assert.Equal(
+                    evidenceManager.TracesDirectory,
+                    Path.GetDirectoryName(tracePath));
+
+                Assert.Equal(
+                    Path.Combine(evidenceManager.TestDirectory, "Traces"),
+                    evidenceManager.TracesDirectory);
+
+                Assert.True(
+                    Directory.Exists(evidenceManager.TracesDirectory));
+
+                Assert.False(File.Exists(tracePath));
+            }
+            finally
+            {
+                Directory.Delete(
+                    evidenceManager.TestDirectory,
+                    recursive: true);
+            }
+        }
+
     }
 
 }

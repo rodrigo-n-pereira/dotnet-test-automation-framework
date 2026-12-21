@@ -19,6 +19,7 @@ namespace AutomationFramework.Tests.Base
         private EvidenceManager? _evidenceManager;
         private ScreenshotHelper? _screenshotHelper;
         private VideoHelper? _videoHelper;
+        private TracingHelper? _tracingHelper;
         private PageFactory? _pageFactory;
 
         private ITestLogger? _logger;
@@ -133,6 +134,8 @@ namespace AutomationFramework.Tests.Base
             WriteLog(logger =>
                 logger.Debug("Browser context initialized."));
 
+            await InitializeTracingAsync();
+
             Page = await _context.NewPageAsync();
 
             _video = Page.Video;
@@ -153,6 +156,62 @@ namespace AutomationFramework.Tests.Base
 
             WriteLog(logger =>
                 logger.Info("Page initialized successfully."));
+        }
+
+        private async Task InitializeTracingAsync()
+        {
+            if (!Settings.EnableTracing)
+                return;
+
+            try
+            {
+                var tracingHelper = new TracingHelper(
+                    _context!, _evidenceManager!);
+
+                await tracingHelper.StartAsync();
+                _tracingHelper = tracingHelper;
+
+                WriteLog(logger =>
+                    logger.Debug("Playwright tracing started."));
+            }
+            catch (Exception exception)
+            {
+                WriteLog(logger =>
+                    logger.Error("Failed to start tracing.", exception));
+
+                Console.Error.WriteLine(
+                    $"Failed to start tracing: {exception.Message}");
+            }
+        }
+
+        private async Task FinalizeTracingAsync(bool testFailed)
+        {
+            if (_tracingHelper is null)
+                return;
+
+            try
+            {
+                await _tracingHelper.StopAsync(testFailed);
+
+                if (testFailed)
+                {
+                    WriteLog(logger =>
+                        logger.Info("Playwright trace saved: Traces/trace.zip"));
+                }
+                else
+                {
+                    WriteLog(logger =>
+                        logger.Debug("Playwright trace discarded."));
+                }
+            }
+            catch (Exception exception)
+            {
+                WriteLog(logger =>
+                    logger.Error("Failed to finalize tracing.", exception));
+
+                Console.Error.WriteLine(
+                    $"Failed to finalize tracing: {exception.Message}");
+            }
         }
 
         protected T CreatePage<T>() where T : BasePage
@@ -280,6 +339,8 @@ namespace AutomationFramework.Tests.Base
                             $"{evidenceException.Message}");
                     }
                 }
+
+                await FinalizeTracingAsync(testFailed);
 
                 if (_context is not null)
                 {
