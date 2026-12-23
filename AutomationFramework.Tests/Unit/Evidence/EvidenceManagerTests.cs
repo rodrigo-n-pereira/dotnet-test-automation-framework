@@ -1,176 +1,301 @@
-﻿
-using AutomationFramework.Core.Evidence;
+﻿using AutomationFramework.Core.Evidence;
 
 namespace AutomationFramework.Tests.Unit.Evidence
 {
-    public class EvidenceManagerTests
+    public class EvidenceManagerTests : IDisposable
     {
+        private readonly string _directory = Path.GetFullPath(
+            Path.Combine(
+                Path.GetTempPath(),
+                "AutomationFramework",
+                "EvidenceTests",
+                Guid.NewGuid().ToString("N")));
+
+        [Fact]
+        [Trait("Category", "Unit")]
+        public void ValidateCustomExecutionDirectory()
+        {
+            var manager = CreateManager("SampleTest");
+
+            Assert.Equal(_directory, manager.ExecutionDirectory);
+
+            Assert.Equal(
+                Path.Combine(_directory, "SampleTest"),
+                manager.TestDirectory);
+
+            Assert.True(Directory.Exists(manager.TestDirectory));
+        }
+
         [Fact]
         [Trait("Category", "Unit")]
         public void ValidateDuplicateTestDirectoryNames()
         {
-            var testName = $"DuplicateTest_{Guid.NewGuid():N}";
+            var first = CreateManager("SampleTest");
+            var second = CreateManager("SampleTest");
+            var third = CreateManager("SampleTest");
 
-            var firstEvidence = new EvidenceManager(testName);
+            Assert.Equal(
+                "SampleTest",
+                Path.GetFileName(first.TestDirectory));
 
-            var secondEvidence = new EvidenceManager(testName);
+            Assert.Equal(
+                "SampleTest_02",
+                Path.GetFileName(second.TestDirectory));
 
-            var thirdEvidence = new EvidenceManager(testName);
-
-            try
-            {
-                Assert.Equal(
-                    testName,
-                    Path.GetFileName(firstEvidence.TestDirectory));
-
-                Assert.Equal(
-                    $"{testName}_02",
-                    Path.GetFileName(secondEvidence.TestDirectory));
-
-                Assert.Equal(
-                    $"{testName}_03",
-                    Path.GetFileName(thirdEvidence.TestDirectory));
-
-                Assert.True(
-                    Directory.Exists(firstEvidence.TestDirectory));
-
-                Assert.True(
-                    Directory.Exists(secondEvidence.TestDirectory));
-
-                Assert.True(
-                    Directory.Exists(thirdEvidence.TestDirectory));
-            }
-            finally
-            {
-                Directory.Delete(
-                    firstEvidence.TestDirectory, true);
-
-                Directory.Delete(
-                    secondEvidence.TestDirectory, true);
-
-                Directory.Delete(
-                    thirdEvidence.TestDirectory, true);
-            }
+            Assert.Equal(
+                "SampleTest_03",
+                Path.GetFileName(third.TestDirectory));
         }
-
-
 
         [Fact]
         [Trait("Category", "Unit")]
-        public async Task ValidateParallelTestDirectoryCreationAsync()
+        public async Task ValidateConcurrentDirectoryCreationAsync()
         {
-            var testName = $"ParallelTest_{Guid.NewGuid():N}";
+            const int totalTests = 50;
 
-            const int totalExecutions = 10;
-
-            var tasks = Enumerable.Range(0, totalExecutions)
+            var tasks = Enumerable.Range(0, totalTests)
                 .Select(_ => Task.Run(() =>
-                    new EvidenceManager(testName)))
+                    CreateManager("ParallelTest")))
                 .ToArray();
 
-            var evidenceManagers = await Task.WhenAll(tasks);
+            var managers = await Task.WhenAll(tasks);
 
-            try
+            Assert.Equal(
+                totalTests,
+                managers.Select(m => m.TestDirectory)
+                    .Distinct(StringComparer.Ordinal)
+                    .Count());
+
+            Assert.All(managers, manager =>
             {
-                var directories = evidenceManagers
-                    .Select(evidence => evidence.TestDirectory)
-                    .ToList();
-
                 Assert.Equal(
-                    totalExecutions,
-                    directories.Distinct().Count());
+                    _directory,
+                    manager.ExecutionDirectory);
 
-                Assert.All(directories, directory =>
-                {
-                    Assert.True(Directory.Exists(directory));
-                });
-            }
-            finally
-            {
-                foreach (var evidence in evidenceManagers)
-                {
-                    Directory.Delete(
-                        evidence.TestDirectory, true);
-                }
-            }
+                Assert.True(
+                    Directory.Exists(manager.TestDirectory));
+            });
         }
 
         [Fact]
         [Trait("Category", "Unit")]
-        public void ValidateLogPath()
+        public void ValidateExecutionDirectoryIsolation()
         {
-            var testName = $"LogPathTest_{Guid.NewGuid():N}";
+            var first = new EvidenceManager(
+                "SampleTest",
+                Path.Combine(_directory, "Execution01"));
 
-            var evidenceManager = new EvidenceManager(testName);
+            var second = new EvidenceManager(
+                "SampleTest",
+                Path.Combine(_directory, "Execution02"));
 
-            try
-            {
-                var logPath = evidenceManager.GetLogPath();
+            Assert.NotEqual(
+                first.ExecutionDirectory,
+                second.ExecutionDirectory);
 
-                var expectedPath = Path.Combine(
-                    evidenceManager.TestDirectory,
-                    "execution.log");
+            Assert.NotEqual(
+                first.TestDirectory,
+                second.TestDirectory);
 
-                Assert.Equal(expectedPath, logPath);
-
-                Assert.Equal(
-                    "execution.log",
-                    Path.GetFileName(logPath));
-
-                Assert.True(
-                    Directory.Exists(evidenceManager.TestDirectory));
-
-                Assert.False(File.Exists(logPath));
-            }
-            finally
-            {
-                if (Directory.Exists(evidenceManager.TestDirectory))
-                {
-                    Directory.Delete(
-                        evidenceManager.TestDirectory, true);
-                }
-            }
+            Assert.Equal(
+                Path.GetFileName(first.TestDirectory),
+                Path.GetFileName(second.TestDirectory));
         }
 
         [Fact]
         [Trait("Category", "Unit")]
-        public void ValidateTracePath()
+        public void ValidateEvidencePaths()
         {
-            var evidenceManager =
-                new EvidenceManager(nameof(ValidateTracePath));
+            var manager = CreateManager("SampleTest");
 
-            try
-            {
-                Assert.False(
-                    Directory.Exists(evidenceManager.TracesDirectory));
+            Assert.Equal(
+                Path.Combine(
+                    manager.TestDirectory,
+                    "Screenshots",
+                    "001_HomePage.png"),
+                manager.GetScreenshotPath("HomePage"));
 
-                var tracePath = evidenceManager.GetTracePath();
+            Assert.Equal(
+                Path.Combine(manager.TestDirectory, "Videos"),
+                manager.GetVideoDirectory());
 
-                Assert.Equal(
-                    "trace.zip",
-                    Path.GetFileName(tracePath));
+            Assert.Equal(
+                Path.Combine(
+                    manager.TestDirectory,
+                    "Traces",
+                    "trace.zip"),
+                manager.GetTracePath());
 
-                Assert.Equal(
-                    evidenceManager.TracesDirectory,
-                    Path.GetDirectoryName(tracePath));
+            Assert.Equal(
+                Path.Combine(
+                    manager.TestDirectory,
+                    "execution.log"),
+                manager.GetLogPath());
+        }
 
-                Assert.Equal(
-                    Path.Combine(evidenceManager.TestDirectory, "Traces"),
-                    evidenceManager.TracesDirectory);
+        [Fact]
+        [Trait("Category", "Unit")]
+        public void ValidateExistingScreenshots()
+        {
+            var manager = CreateManager("ScreenshotTest");
 
-                Assert.True(
-                    Directory.Exists(evidenceManager.TracesDirectory));
+            var first = manager.GetScreenshotPath("HomePage");
+            var second = manager.GetScreenshotPath("GetStarted");
+            var missing = manager.GetScreenshotPath("Missing");
 
-                Assert.False(File.Exists(tracePath));
-            }
-            finally
+            File.WriteAllText(second, "Screenshot 2");
+            File.WriteAllText(first, "Screenshot 1");
+
+            File.WriteAllText(
+                Path.Combine(
+                    manager.ScreenshotsDirectory,
+                    "ignored.txt"),
+                "Ignored");
+
+            var screenshots = manager.GetScreenshots();
+
+            Assert.Equal(new[] { first, second }, screenshots);
+
+            Assert.DoesNotContain(missing, screenshots);
+        }
+
+        [Fact]
+        [Trait("Category", "Unit")]
+        public void ValidateExistingVideos()
+        {
+            var manager = CreateManager("VideoTest");
+
+            var directory = manager.GetVideoDirectory();
+
+            var first = Path.Combine(directory, "001.webm");
+            var second = Path.Combine(directory, "002.webm");
+
+            File.WriteAllText(second, "Video 2");
+            File.WriteAllText(first, "Video 1");
+
+            File.WriteAllText(
+                Path.Combine(directory, "ignored.txt"),
+                "Ignored");
+
+            Assert.Equal(
+                new[] { first, second },
+                manager.GetVideos());
+        }
+
+        [Fact]
+        [Trait("Category", "Unit")]
+        public void ValidateExistingLogAndTrace()
+        {
+            var manager = CreateManager("ArtifactTest");
+
+            Assert.Null(manager.GetExistingLogPath());
+            Assert.Null(manager.GetExistingTracePath());
+
+            var logPath = manager.GetLogPath();
+            var tracePath = manager.GetTracePath();
+
+            File.WriteAllText(logPath, "Execution log");
+            File.WriteAllText(tracePath, "Trace content");
+
+            Assert.Equal(
+                logPath,
+                manager.GetExistingLogPath());
+
+            Assert.Equal(
+                tracePath,
+                manager.GetExistingTracePath());
+
+            File.Delete(logPath);
+            File.Delete(tracePath);
+
+            Assert.Null(manager.GetExistingLogPath());
+            Assert.Null(manager.GetExistingTracePath());
+        }
+
+        [Fact]
+        [Trait("Category", "Unit")]
+        public void ValidateMissingEvidence()
+        {
+            var manager = CreateManager("MissingEvidenceTest");
+
+            Assert.Empty(manager.GetScreenshots());
+            Assert.Empty(manager.GetVideos());
+
+            Assert.Null(manager.GetExistingLogPath());
+            Assert.Null(manager.GetExistingTracePath());
+
+            Assert.False(
+                Directory.Exists(manager.ScreenshotsDirectory));
+
+            Assert.False(
+                Directory.Exists(manager.VideosDirectory));
+
+            Assert.False(
+                Directory.Exists(manager.TracesDirectory));
+
+            Assert.Empty(
+                Directory.EnumerateFileSystemEntries(
+                    manager.TestDirectory));
+        }
+
+        [Fact]
+        [Trait("Category", "Unit")]
+        public void ValidateDirectoryNormalization()
+        {
+            var unnormalizedDirectory = Path.Combine(
+                _directory,
+                "Temporary",
+                "..",
+                "Execution");
+
+            var manager = new EvidenceManager(
+                "SampleTest",
+                unnormalizedDirectory);
+
+            Assert.Equal(
+                Path.Combine(_directory, "Execution"),
+                manager.ExecutionDirectory);
+
+            Assert.True(
+                Path.IsPathFullyQualified(
+                    manager.ExecutionDirectory));
+        }
+
+        [Fact]
+        [Trait("Category", "Unit")]
+        public void ValidateInvalidConstructorArguments()
+        {
+            Assert.Throws<ArgumentNullException>(() =>
+                new EvidenceManager(null!, _directory));
+
+            Assert.Throws<ArgumentException>(() =>
+                new EvidenceManager(string.Empty, _directory));
+
+            Assert.Throws<ArgumentException>(() =>
+                new EvidenceManager("   ", _directory));
+
+            Assert.Throws<ArgumentException>(() =>
+                new EvidenceManager("SampleTest", string.Empty));
+
+            Assert.Throws<ArgumentException>(() =>
+                new EvidenceManager("SampleTest", "   "));
+        }
+
+        // TEST HELPERS
+
+        private EvidenceManager CreateManager(string testName)
+        {
+            return new EvidenceManager(testName, _directory);
+        }
+
+        public void Dispose()
+        {
+            if (Directory.Exists(_directory))
             {
                 Directory.Delete(
-                    evidenceManager.TestDirectory,
+                    _directory,
                     recursive: true);
             }
         }
-
     }
-
 }

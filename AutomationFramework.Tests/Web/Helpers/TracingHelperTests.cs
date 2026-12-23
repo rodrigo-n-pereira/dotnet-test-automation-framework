@@ -52,11 +52,18 @@ namespace AutomationFramework.Tests.Web.Helpers
                 EnableTracing = enableTracing
             };
 
-            var evidenceManager =
-                new EvidenceManager(testName);
+            var temporaryDirectory = Path.Combine(
+                Path.GetTempPath(),
+                "AutomationFramework",
+                "TracingHelperTests",
+                Guid.NewGuid().ToString("N"));
 
             try
             {
+                var evidenceManager = new EvidenceManager(
+                    testName,
+                    temporaryDirectory);
+
                 using var playwright =
                     await Playwright.CreateAsync();
 
@@ -119,9 +126,12 @@ namespace AutomationFramework.Tests.Web.Helpers
             }
             finally
             {
-                Directory.Delete(
-                    evidenceManager.TestDirectory,
-                    recursive: true);
+                if (Directory.Exists(temporaryDirectory))
+                {
+                    Directory.Delete(
+                        temporaryDirectory,
+                        recursive: true);
+                }
             }
         }
     }

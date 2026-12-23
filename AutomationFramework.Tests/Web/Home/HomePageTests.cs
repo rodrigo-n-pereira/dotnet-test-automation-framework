@@ -33,7 +33,7 @@ namespace AutomationFramework.Tests.Web.Home
             await homePage.ClickGetStartedAsync();
 
             Assert.Contains(
-                "/docs/intro", homePage.GetCurrentUrl());
+    "/docs/intro", homePage.GetCurrentUrl());
 
             await CaptureScreenshotAsync("GetStarted");
         }

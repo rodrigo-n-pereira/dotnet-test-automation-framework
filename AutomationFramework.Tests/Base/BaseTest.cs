@@ -2,6 +2,7 @@
 using AutomationFramework.Core.Configuration;
 using AutomationFramework.Core.Evidence;
 using AutomationFramework.Core.Logging;
+using AutomationFramework.Core.Reporting;
 using AutomationFramework.Web.Browsers;
 using AutomationFramework.Web.Helpers;
 using AutomationFramework.Web.Factories;
@@ -23,6 +24,8 @@ namespace AutomationFramework.Tests.Base
         private PageFactory? _pageFactory;
 
         private ITestLogger? _logger;
+        private ReportingSession? _reportingSession;
+        private string? _testId;
 
         private readonly Stopwatch _stopwatch = new();
 
@@ -39,6 +42,9 @@ namespace AutomationFramework.Tests.Base
         {
             _stopwatch.Start();
 
+            _reportingSession = ReportingSessionManager.Shared.Current;
+            _testId = TestContext.Current.Test?.UniqueID;
+
             var testName =
                 TestContext.Current.Test?.TestDisplayName
                 ?? "UnknownTest";
@@ -46,7 +52,9 @@ namespace AutomationFramework.Tests.Base
             TestContext.Current.TestOutputHelper?.WriteLine(
                 $"Test name: {testName}");
 
-            _evidenceManager = new EvidenceManager(testName);
+            _evidenceManager = new EvidenceManager(
+                testName,
+                _reportingSession?.ExecutionDirectory);
 
             if (Settings.EnableLogging)
             {
@@ -438,9 +446,44 @@ namespace AutomationFramework.Tests.Base
 
                         WriteLog(logger =>
                             logger.Info("Test cleanup finished."));
+
+                        RegisterTestEvidence();
                     }
                 }
             }
         }
+
+        private void RegisterTestEvidence()
+        {
+            if (_reportingSession is null ||
+                _evidenceManager is null ||
+                string.IsNullOrWhiteSpace(_testId))
+                return;
+
+            try
+            {
+                _reportingSession.EvidenceRegistry.Register(
+                    new TestEvidence
+                    {
+                        TestId = _testId,
+                        Environment = Settings.Environment,
+                        Browser = Settings.Browser,
+                        EvidenceDirectory = _evidenceManager.TestDirectory,
+                        Screenshots = _evidenceManager.GetScreenshots().ToArray(),
+                        Videos = _evidenceManager.GetVideos().ToArray(),
+                        LogPath = _evidenceManager.GetExistingLogPath(),
+                        TracePath = _evidenceManager.GetExistingTracePath()
+                    });
+            }
+            catch (Exception exception)
+            {
+                WriteLog(logger => logger.Error(
+                    "Failed to register test evidence.", exception));
+
+                Console.Error.WriteLine(
+                    $"Failed to register test evidence: {exception.Message}");
+            }
+        }
+
     }
 }

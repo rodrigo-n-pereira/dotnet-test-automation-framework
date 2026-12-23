@@ -4,12 +4,14 @@ namespace AutomationFramework.Core.Evidence
 {
     public class EvidenceManager
     {
-        private static readonly string ExecutionId =
+        public static string ExecutionId { get; } =
             $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{Guid.NewGuid():N}";
 
         private static readonly object DirectoryLock = new();
 
         private int _screenshotCounter;
+
+        public string ExecutionDirectory { get; }
 
         public string TestDirectory { get; }
 
@@ -19,24 +21,27 @@ namespace AutomationFramework.Core.Evidence
 
         public string TracesDirectory { get; }
 
-        public EvidenceManager(string testName)
+        public EvidenceManager(
+            string testName,
+            string? executionDirectory = null)
         {
-            var settings = ConfigurationManager.Settings;
+            ArgumentException.ThrowIfNullOrWhiteSpace(
+                testName);
 
-            var rootDirectory = GetSolutionDirectory();
+            if (executionDirectory is not null)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(
+                    executionDirectory);
+            }
 
-            var artifactsDirectory = Path.Combine(
-                rootDirectory,
-                settings.ArtifactsPath);
-
-            var executionDirectory = Path.Combine(
-                artifactsDirectory,
-                ExecutionId);
+            ExecutionDirectory = executionDirectory is null
+                ? GetDefaultExecutionDirectory()
+                : Path.GetFullPath(executionDirectory);
 
             var shortTestName = GetShortTestName(testName);
 
             TestDirectory = CreateUniqueTestDirectory(
-                executionDirectory,
+                ExecutionDirectory,
                 shortTestName);
 
             ScreenshotsDirectory = Path.Combine(
@@ -48,6 +53,8 @@ namespace AutomationFramework.Core.Evidence
             TracesDirectory = Path.Combine(
                 TestDirectory, "Traces");
         }
+
+        // SCREENSHOT MANAGEMENT
 
         public string GetScreenshotPath(string evidenceName)
         {
@@ -63,12 +70,30 @@ namespace AutomationFramework.Core.Evidence
                 ScreenshotsDirectory, fileName);
         }
 
+        public IReadOnlyList<string> GetScreenshots()
+        {
+            return GetExistingFiles(
+                ScreenshotsDirectory,
+                "*.png");
+        }
+
+        // VIDEO MANAGEMENT
+
         public string GetVideoDirectory()
         {
             Directory.CreateDirectory(VideosDirectory);
 
             return VideosDirectory;
         }
+
+        public IReadOnlyList<string> GetVideos()
+        {
+            return GetExistingFiles(
+                VideosDirectory,
+                "*.webm");
+        }
+
+        // TRACE MANAGEMENT
 
         public string GetTracePath()
         {
@@ -78,11 +103,75 @@ namespace AutomationFramework.Core.Evidence
                 TracesDirectory, "trace.zip");
         }
 
+        public string? GetExistingTracePath()
+        {
+            var tracePath = Path.Combine(
+                TracesDirectory,
+                "trace.zip");
+
+            return File.Exists(tracePath)
+                ? tracePath
+                : null;
+        }
+
+        // LOG MANAGEMENT
+
         public string GetLogPath()
         {
             return Path.Combine(
                 TestDirectory,
                 "execution.log");
+        }
+
+        public string? GetExistingLogPath()
+        {
+            var logPath = GetLogPath();
+
+            return File.Exists(logPath)
+                ? logPath
+                : null;
+        }
+
+        // EVIDENCE DISCOVERY
+
+        private static IReadOnlyList<string> GetExistingFiles(
+            string directory,
+            string searchPattern)
+        {
+            if (!Directory.Exists(directory))
+            {
+                return Array.Empty<string>();
+            }
+
+            var files = Directory
+                .EnumerateFiles(
+                    directory,
+                    searchPattern,
+                    SearchOption.TopDirectoryOnly)
+                .OrderBy(
+                    file => file,
+                    StringComparer.Ordinal)
+                .ToArray();
+
+            return Array.AsReadOnly(files);
+        }
+
+        // DIRECTORY MANAGEMENT
+
+        private static string GetDefaultExecutionDirectory()
+        {
+            var settings = ConfigurationManager.Settings;
+
+            var rootDirectory = GetSolutionDirectory();
+
+            var artifactsDirectory = Path.Combine(
+                rootDirectory,
+                settings.ArtifactsPath);
+
+            return Path.GetFullPath(
+                Path.Combine(
+                    artifactsDirectory,
+                    ExecutionId));
         }
 
         private static string CreateUniqueTestDirectory(
